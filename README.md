@@ -95,6 +95,22 @@ curl https://<service>.onrender.com/jobs/<id>
 
 ## Deploy ke Cloudflare Workers
 
+### Lewat GitHub Actions (tanpa wrangler lokal, cocok untuk Termux)
+
+1. Buat bucket R2 bernama `vidodi` di dashboard Cloudflare (menu R2).
+2. Buat API token di dashboard Cloudflare (My Profile → API Tokens → Edit
+   Cloudflare Workers template).
+3. Salin Account ID dari dashboard Cloudflare.
+4. Di repo GitHub: Settings → Secrets and variables → Actions. Tambah secret
+   `CLOUDFLARE_API_TOKEN` dan `CLOUDFLARE_ACCOUNT_ID`.
+5. Push ke branch `main` (atau jalankan workflow "Deploy Worker" manual dari tab
+   Actions).
+
+Workflow ada di `.github/workflows/deploy-worker.yml`. Jika nama bucket beda,
+ubah `bucket_name` di `wrangler.toml`.
+
+### Lewat wrangler lokal (butuh Linux/macOS/Windows, bukan Termux)
+
 ```
 npm run build
 npx wrangler r2 bucket create vidodi
