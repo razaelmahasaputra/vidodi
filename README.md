@@ -1,6 +1,6 @@
 # vidodi
 
-Satu project Go (satu binary) yang bisa dipakai sebagai **CLI** atau **HTTP API**
+Satu project TypeScript (Node.js) yang bisa dipakai sebagai **CLI** atau **HTTP API**
 untuk mengunduh video dari dua pola link:
 
 1. **Shortlink / video tunggal** (vidoyi.de, buaya.me, dll.) → file MP4/WebM.
@@ -11,44 +11,55 @@ untuk mengunduh video dari dua pola link:
 
 ```
 .
-├── main.go                       # entrypoint: mode CLI atau -api
-├── render.yaml                   # Blueprint Render (free Go web service)
+├── package.json                  # script build/start
+├── tsconfig.json
+├── wrangler.toml                 # konfigurasi Cloudflare Workers
+├── render.yaml                   # Blueprint Render (free Node web service)
 ├── Dockerfile                    # opsional, untuk deploy berbasis image
-├── internal/
-│   ├── api/server.go             # HTTP API: POST /download, GET /jobs/:id, /health
-│   ├── httpclient/client.go      # fetch/JSON, redirect, download
-│   ├── pocketbase/resolver.go    # shortlink → video record → file URL
-│   ├── hls/download.go           # folder scraping + HLS recursive download
+├── src/
+│   ├── main.ts                   # entrypoint Node: mode CLI atau -api
+│   ├── worker.ts                 # entrypoint Cloudflare Workers
+│   ├── node-server.ts            # adapter http.Server Node → ApiHandler
+│   ├── node-download.ts          # download file ke disk (khusus Node)
+│   ├── paths.ts                  # helper path POSIX (tanpa node:path)
+│   ├── bytes.ts                  # helper ArrayBuffer
+│   ├── api/handler.ts            # HTTP API netral runtime: POST /download, GET /jobs/:id, /health
+│   ├── httpclient/client.ts      # fetch/JSON, redirect, download (Web Fetch)
+│   ├── pocketbase/resolver.ts    # shortlink → video record → file URL
+│   ├── hls/download.ts           # folder scraping + HLS recursive download
 │   └── store/
-│       ├── store.go              # interface Store + CleanKey
-│       ├── local.go              # implementasi lokal (CLI / dev)
-│       └── r2.go                 # implementasi Cloudflare R2 (SigV4, stdlib)
+│       ├── store.ts              # interface Store + cleanKey
+│       ├── index.ts              # barrel export
+│       ├── local.ts              # implementasi lokal (khusus Node)
+│       ├── r2.ts                 # Cloudflare R2 via S3 API (SigV4, Web Crypto)
+│       └── r2-binding.ts         # Cloudflare R2 via binding (Workers)
 └── README.md
 ```
 
 ## Build
 
 ```
-go build -o vidodi .
+npm install
+npm run build
 ```
 
 ## Mode CLI
 
 ```
-./vidodi [-o dir] <link> [<link> ...]
+node dist/main.js [-o dir] <link> [<link> ...]
 ```
 
 Contoh:
 ```
-./vidodi "https://cdn3.vidoyi.de/242gqyb.mp4"
-./vidodi akbqqie.mp4
-./vidodi "https://vidx4.de/f/kccfrum0ydz"
+node dist/main.js "https://cdn3.vidoyi.de/242gqyb.mp4"
+node dist/main.js akbqqie.mp4
+node dist/main.js "https://vidx4.de/f/kccfrum0ydz"
 ```
 
 ## Mode API
 
 ```
-PORT=10000 ./vidodi -api
+PORT=10000 node dist/main.js -api
 ```
 
 Tanpa env R2, hasil disimpan ke folder lokal (`-o`, default `videos/`).
@@ -82,8 +93,25 @@ curl -X POST https://<service>.onrender.com/download \
 curl https://<service>.onrender.com/jobs/<id>
 ```
 
+## Deploy ke Cloudflare Workers
+
+```
+npm run build
+npx wrangler r2 bucket create vidodi
+npx wrangler deploy
+```
+
+`wrangler.toml` memakai binding R2 bernama `BUCKET`. Worker memakai binding itu
+jika ada. Jika tidak ada, Worker memakai S3 API dengan variabel `R2_ACCOUNT_ID`,
+`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, dan `R2_BUCKET` (set sebagai secret
+lewat `npx wrangler secret put <NAMA>`).
+
+Hasil job berjalan di latar belakang lewat `ctx.waitUntil`. Karena Workers punya
+batas waktu CPU, job yang lama atau besar bisa terhenti. Folder HLS berukuran
+besar lebih aman dijalankan di Render/Docker.
+
 ## Deploy ke Render
 
-Blueprint `render.yaml` membuat satu **Free Go Web Service** (`plan: free`,
+Blueprint `render.yaml` membuat satu **Free Node Web Service** (`plan: free`,
 `healthCheckPath: /health`). Isi 5 env var `R2_*` lewat Dashboard Render
 (atau MCP) setelah deploy, lalu restart service agar env terbaca.

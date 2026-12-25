@@ -1,0 +1,22 @@
+{
+  "name": "vidodi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CLI and HTTP API to download videos from shortlinks and HLS folder listings",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "worker:dev": "wrangler dev",
+    "worker:deploy": "npm run build && wrangler deploy"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.7.0",
+    "wrangler": "^4.0.0"
+  }
+}

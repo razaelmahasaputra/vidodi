@@ -1,8 +1,8 @@
-/vidodi
-/bin/
+node_modules/
+/dist/
+/dist-worker/
+.wrangler/
 /videos/
 *.mp4
 *.webm
-*.ts
-*.m3u8
-.env
+/.env
