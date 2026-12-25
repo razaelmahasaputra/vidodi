@@ -1,0 +1,12 @@
+name = "vidodi"
+main = "dist/worker.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+# Ganti bucket_name dengan nama bucket R2 yang kamu buat di Cloudflare.
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "vidodi"
+
+[vars]
+R2_PUBLIC_URL = ""

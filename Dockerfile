@@ -1,11 +1,15 @@
-FROM golang:1.27-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /src
-COPY . .
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/vidodi .
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY tsconfig.json ./
+COPY src ./src
+RUN npm run build
 
-FROM alpine:3.20
-RUN apk add --no-cache ca-certificates
-COPY --from=builder /out/vidodi /usr/local/bin/vidodi
+FROM node:24-alpine
+WORKDIR /app
+COPY package.json ./
+COPY --from=builder /src/dist ./dist
 ENV PORT=10000
 EXPOSE 10000
-CMD ["vidodi", "-api"]
+CMD ["node", "dist/main.js", "-api"]

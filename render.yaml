@@ -1,12 +1,12 @@
 services:
   - type: web
     name: vidodi
-    runtime: go
+    runtime: node
     plan: free
     region: oregon
     branch: main
-    buildCommand: go build -o bin/vidodi -ldflags="-s -w" .
-    startCommand: ./bin/vidodi -api
+    buildCommand: npm ci && npm run build
+    startCommand: node dist/main.js -api
     healthCheckPath: /health
     envVars:
       - key: PORT
