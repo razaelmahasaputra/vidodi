@@ -1,0 +1,89 @@
+# vidodi
+
+Satu project Go (satu binary) yang bisa dipakai sebagai **CLI** atau **HTTP API**
+untuk mengunduh video dari dua pola link:
+
+1. **Shortlink / video tunggal** (vidoyi.de, buaya.me, dll.) → file MP4/WebM.
+2. **Folder listing HLS** (vidx4.de → serverhoss.com) → semua video HLS lengkap
+   (`master.m3u8`, variant playlist, dan segmen `.ts`).
+
+## Struktur
+
+```
+.
+├── main.go                       # entrypoint: mode CLI atau -api
+├── render.yaml                   # Blueprint Render (free Go web service)
+├── Dockerfile                    # opsional, untuk deploy berbasis image
+├── internal/
+│   ├── api/server.go             # HTTP API: POST /download, GET /jobs/:id, /health
+│   ├── httpclient/client.go      # fetch/JSON, redirect, download
+│   ├── pocketbase/resolver.go    # shortlink → video record → file URL
+│   ├── hls/download.go           # folder scraping + HLS recursive download
+│   └── store/
+│       ├── store.go              # interface Store + CleanKey
+│       ├── local.go              # implementasi lokal (CLI / dev)
+│       └── r2.go                 # implementasi Cloudflare R2 (SigV4, stdlib)
+└── README.md
+```
+
+## Build
+
+```
+go build -o vidodi .
+```
+
+## Mode CLI
+
+```
+./vidodi [-o dir] <link> [<link> ...]
+```
+
+Contoh:
+```
+./vidodi "https://cdn3.vidoyi.de/242gqyb.mp4"
+./vidodi akbqqie.mp4
+./vidodi "https://vidx4.de/f/kccfrum0ydz"
+```
+
+## Mode API
+
+```
+PORT=10000 ./vidodi -api
+```
+
+Tanpa env R2, hasil disimpan ke folder lokal (`-o`, default `videos/`).
+Dengan env R2 di bawah, hasil + status job disimpan ke bucket R2.
+
+### Env vars
+
+| Variable | Wajib untuk R2 | Keterangan |
+|---|---|---|
+| `PORT` | tidak | default `10000` |
+| `R2_ACCOUNT_ID` | ya | Cloudflare account ID |
+| `R2_ACCESS_KEY_ID` | ya | R2 API token access key |
+| `R2_SECRET_ACCESS_KEY` | ya | R2 API token secret |
+| `R2_BUCKET` | ya | nama bucket R2 |
+| `R2_PUBLIC_URL` | disarankan | base URL publik bucket (mis. `https://pub-xxx.r2.dev`), supaya file di-redirect langsung dari R2 |
+
+### Endpoints
+
+- `GET /health` → `{"ok":true}`
+- `POST /download` body `{"url":"<link>"}` → `202 Accepted` + `{"id":"...","status":"pending"}`
+- `GET /jobs/<id>` → status job, daftar `files` dan `urls`
+- `GET /f/<key>` → redirect ke R2 publik (atau stream dari storage lokal)
+
+Contoh:
+
+```bash
+curl -X POST https://<service>.onrender.com/download \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://vidx4.de/f/kccfrum0ydz"}'
+
+curl https://<service>.onrender.com/jobs/<id>
+```
+
+## Deploy ke Render
+
+Blueprint `render.yaml` membuat satu **Free Go Web Service** (`plan: free`,
+`healthCheckPath: /health`). Isi 5 env var `R2_*` lewat Dashboard Render
+(atau MCP) setelah deploy, lalu restart service agar env terbaca.

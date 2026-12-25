@@ -1,0 +1,8 @@
+/vidodi
+/bin/
+/videos/
+*.mp4
+*.webm
+*.ts
+*.m3u8
+.env
